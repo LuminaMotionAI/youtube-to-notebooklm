@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NotebookLM 영상 처리기</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Animated Background Pattern */
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: radial-gradient(circle at 50% -20%, #3b82f640, transparent 40%),
+                        radial-gradient(circle at 120% 50%, #8b5cf630, transparent 50%),
+                        radial-gradient(circle at -20% 80%, #06b6d430, transparent 40%);
+            z-index: -1;
+            animation: breathe 10s ease-in-out infinite alternate;
+        }
+
+        @keyframes breathe {
+            0% { opacity: 0.8; }
+            100% { opacity: 1; filter: blur(20px); }
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            margin-top: 5rem;
+            padding: 2rem;
+            box-sizing: border-box;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(to right, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header p {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            margin-bottom: 2rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: var(--text-main);
+        }
+
+        .input-wrapper {
+            position: relative;
+        }
+
+        input[type="text"], input[type="url"] {
+            width: 100%;
+            padding: 1rem 1.2rem;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: white;
+            font-size: 1rem;
+            box-sizing: border-box;
+            transition: all 0.3s ease;
+        }
+
+        input[type="text"]:focus, input[type="url"]:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 1rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn:hover {
+            background: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            background: #475569;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .spinner {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Terminal Window */
+        .terminal {
+            background: #000;
+            border-radius: 12px;
+            padding: 1.5rem;
+            font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            color: #10b981;
+            height: 300px;
+            overflow-y: auto;
+            border: 1px solid #334155;
+            display: none; /* hidden initially */
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);
+        }
+
+        .terminal.active {
+            display: block;
+        }
+
+        .terminal p {
+            margin: 0 0 0.5rem 0;
+            word-break: break-all;
+        }
+
+        .terminal .error { color: #ef4444; }
+        .terminal .system { color: #3b82f6; }
+        
+        /* Custom Scrollbar for Terminal */
+        .terminal::-webkit-scrollbar {
+            width: 8px;
+        }
+        .terminal::-webkit-scrollbar-track {
+            background: #0f172a; 
+            border-radius: 4px;
+        }
+        .terminal::-webkit-scrollbar-thumb {
+            background: #334155; 
+            border-radius: 4px;
+        }
+        .terminal::-webkit-scrollbar-thumb:hover {
+            background: #475569; 
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: rgba(16, 185, 129, 0.1);
+            color: #10b981;
+            border-radius: 999px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            margin-top: 1rem;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .status-pill.visible {
+            opacity: 1;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header">
+            <h1>NotebookLM 자동화 엔진</h1>
+            <p>유튜브 링크 하나로 완벽한 노트 정리와 노션 연동까지</p>
+        </div>
+
+        <div class="card">
+            <div class="form-group">
+                <label for="url">유튜브 URL (필수)</label>
+                <div class="input-wrapper">
+                    <input type="url" id="url" placeholder="https://youtu.be/..." required>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="title">노트북 제목 (선택)</label>
+                <div class="input-wrapper">
+                    <input type="text" id="title" placeholder="입력하지 않으면 자동 생성됩니다.">
+                </div>
+            </div>
+
+            <button id="submitBtn" class="btn">
+                <span class="btn-text">자동화 시작하기</span>
+                <div class="spinner"></div>
+            </button>
+
+            <div style="text-align: center;">
+                <div id="statusPill" class="status-pill">
+                    동영상 처리 완료!
+                </div>
+            </div>
+        </div>
+
+        <div id="terminal" class="terminal">
+            <p class="system">$ 스탠바이가 완료되었습니다. URL을 입력하고 시작하세요.</p>
+        </div>
+    </div>
+
+    <script>
+        const btn = document.getElementById('submitBtn');
+        const spinner = document.querySelector('.spinner');
+        const btnText = document.querySelector('.btn-text');
+        const terminal = document.getElementById('terminal');
+        const urlInput = document.getElementById('url');
+        const titleInput = document.getElementById('title');
+        const statusPill = document.getElementById('statusPill');
+
+        function appendLog(text, type = 'normal') {
+            const p = document.createElement('p');
+            // Basic formatting
+            if(text.includes('❌') || text.includes('failed') || text.includes('Error')) type = 'error';
+            if(text.includes('🚀') || text.includes('🎉') || text.includes('✅')) type = 'system';
+            
+            p.className = type;
+            p.innerText = text;
+            terminal.appendChild(p);
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        btn.addEventListener('click', async () => {
+            const url = urlInput.value.trim();
+            const title = titleInput.value.trim();
+
+            if (!url) {
+                alert('유튜브 URL을 입력해주세요!');
+                urlInput.focus();
+                return;
+            }
+
+            // UI Reset
+            btn.disabled = true;
+            spinner.style.display = 'block';
+            btnText.innerText = '처리 중...';
+            terminal.classList.add('active');
+            statusPill.classList.remove('visible');
+            terminal.innerHTML = '';
+            appendLog('$ POST /api/process 요청 전송 중...', 'system');
+
+            try {
+                const response = await fetch('/api/process', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ youtube_url: url, notebook_title: title })
+                });
+
+                if (!response.ok) {
+                    throw new Error('서버 에러가 발생했습니다.');
+                }
+
+                // Setup SSE reader (We used chunk-based fetching for simple implementation, 
+                // but standard Fetch API can read streams directly)
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder("utf-8");
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value, { stream: true });
+                    // Parse SSE format "data: <log>\n\n"
+                    const lines = chunk.split('\n\n');
+                    for (let line of lines) {
+                        if (line.startsWith('data: ')) {
+                            const text = line.replace('data: ', '');
+                            
+                            if (text === '[PROCESS_COMPLETED]') {
+                                statusPill.innerText = "✅ 모든 워크플로우 완료!";
+                                statusPill.style.color = "#10b981";
+                                statusPill.style.background = "rgba(16, 185, 129, 0.1)";
+                                statusPill.classList.add('visible');
+                            } else if (text.trim() !== '') {
+                                appendLog(text);
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                appendLog(`❌ 오류: ${error.message}`, 'error');
+                statusPill.innerText = "❌ 처리 중 오류 발생";
+                statusPill.style.color = "#ef4444";
+                statusPill.style.background = "rgba(239, 68, 68, 0.1)";
+                statusPill.classList.add('visible');
+            } finally {
+                btn.disabled = false;
+                spinner.style.display = 'none';
+                btnText.innerText = '새로운 작업 시작하기';
+            }
+        });
+    </script>
+</body>
+</html>
